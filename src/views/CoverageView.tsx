@@ -40,9 +40,21 @@ export function CoverageView({ systemId }: { systemId?: string }) {
   const allIds = Array.from(new Set([...(func?.rows ?? []), ...(be?.rows ?? [])].map((r) => r.ciId)));
   const meta = metaMapFor(snap, ctx, allIds);
 
-  const logicalRows: TreeRow[] = (func?.rows ?? []).filter(
-    (r) => r.depth === 1 || expanded.has(r.parentId ?? -1),
-  );
+  const allFuncRows: TreeRow[] = func?.rows ?? [];
+  const parentById = new Map<number, number | null>();
+  for (const r of allFuncRows) parentById.set(r.ciId, r.parentId ?? null);
+
+  const logicalRows: TreeRow[] = allFuncRows.filter((r) => {
+    let ancestor = parentById.get(r.ciId) ?? null;
+    while (ancestor !== null) {
+      if (!expanded.has(ancestor)) return false;
+      ancestor = parentById.get(ancestor) ?? null;
+    }
+    return true;
+  });
+
+  const allLogicalIds: number[] = [];
+  for (const r of allFuncRows) if (!allLogicalIds.includes(r.ciId)) allLogicalIds.push(r.ciId);
 
   const physIds: number[] = [];
   for (const r of be?.rows ?? []) if (!physIds.includes(r.ciId)) physIds.push(r.ciId);
@@ -119,7 +131,7 @@ export function CoverageView({ systemId }: { systemId?: string }) {
                     const lf = meta.get(lr.ciId);
                     if (!lf) return null;
                     return (
-                      <tr key={`${lr.ciId}:${lr.depth}`}>
+                      <tr key={`${lr.parentId ?? 'root'}:${lr.ciId}:${lr.depth}`}>
                         <td
                           onClick={() => navigate({ view: 'logicalCi', systemId: activeIdStr, ciId: String(lr.ciId), label: lf.name })}
                           className="px-2 py-1 border-b border-slate-100 sticky left-0 z-[5] bg-white hover:bg-sky-50 cursor-pointer transition-colors"
@@ -163,18 +175,18 @@ export function CoverageView({ systemId }: { systemId?: string }) {
               <div className="overflow-auto flex-1 min-h-0 p-2 space-y-1.5">
                 {(() => {
                   const mappedLogical = new Set(rows.map((r) => r.functionalId));
-                  const uncovered = logicalRows.filter((l) => !mappedLogical.has(l.ciId));
+                  const uncovered = allLogicalIds.filter((ciId) => !mappedLogical.has(ciId));
                   const orphans = cols.filter((pid) => !mappedPhys.has(pid));
                   return (
                     <>
                       <div className="text-2xs font-semibold uppercase tracking-wide text-amber-700 px-1">Uncovered logical ({uncovered.length})</div>
                       {uncovered.length === 0 && <p className="text-2xs text-slate-400 px-1">All logical CIs have a physical realization.</p>}
-                      {uncovered.map((l) => {
-                        const lf = meta.get(l.ciId);
+                      {uncovered.map((ciId) => {
+                        const lf = meta.get(ciId);
                         return lf ? (
                           <button
-                            key={l.ciId}
-                            onClick={() => navigate({ view: 'logicalCi', systemId: activeIdStr, ciId: String(l.ciId), label: lf.name })}
+                            key={ciId}
+                            onClick={() => navigate({ view: 'logicalCi', systemId: activeIdStr, ciId: String(ciId), label: lf.name })}
                             className="w-full text-left flex items-center gap-1.5 px-2 py-1 rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-colors"
                           >
                             <span className="font-mono text-2xs text-amber-700">{lf.number}</span>
