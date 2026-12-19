@@ -16,7 +16,7 @@ import type {
   ResolutionContext,
 } from './types';
 import type { PlmConnector, PlmSnapshot, SystemSummary, CiBundle } from './connector';
-import { closedCnIdsForContext, cnIsClosed, pickRevision, pickRevisionAtSeq, resolveTreeSync } from './resolver';
+import { closedCnIdsForContext, cnIsClosed, pickRevision, resolveTreeSync } from './resolver';
 import type { ResolvedTree, SyncLookup } from './resolver';
 
 interface CiRow {
@@ -123,6 +123,14 @@ const toDocRevision = (r: DocRevisionRow): DocRevision => ({
   id: r.id, docId: r.doc_id, rev: r.rev, cnId: r.cn_id, status: r.status, size: r.size, updated: r.updated,
 });
 
+/** Newest eligible doc revision: latest update date, ties broken by id. */
+function pickDocRevision(revs: DocRevision[], closedCnIds: Set<number>): DocRevision | null {
+  const eligible = revs.filter((r) => closedCnIds.has(r.cnId));
+  if (eligible.length === 0) return null;
+  const sorted = [...eligible].sort((a, b) => a.updated.localeCompare(b.updated) || a.id - b.id);
+  return sorted[sorted.length - 1];
+}
+
 // Read-only demo data: one shared bulk fetch, reused across views.
 interface DbSnapshot extends PlmSnapshot {
   cis: CiShell[];
@@ -143,8 +151,7 @@ function snapshot(): Promise<DbSnapshot> {
         revsByDoc.set(dr.docId, list);
       }
       const docs: DocSummary[] = raw.docs.map((d) => {
-        const eligible = (revsByDoc.get(d.id) ?? []).filter((r) => closed.has(r.cnId));
-        const latest = eligible[eligible.length - 1];
+        const latest = pickDocRevision(revsByDoc.get(d.id) ?? [], closed);
         return {
           ...toDoc(d),
           rev: latest?.rev ?? '-',
@@ -161,9 +168,17 @@ function snapshot(): Promise<DbSnapshot> {
         docs,
         docRevisions,
       };
+    }).catch((err) => {
+      cached = null;
+      throw err;
     });
   }
   return cached;
+}
+
+/** Drop the shared snapshot so the next read refetches from the database. */
+export function clearPlmCache(): void {
+  cached = null;
 }
 
 function lookupOf(snap: PlmSnapshot): SyncLookup {
@@ -185,11 +200,9 @@ function resolveDocRevision(snap: PlmSnapshot, docId: number, ctx: ResolutionCon
   const list = snap.docRevisions.filter((r) => r.docId === docId);
   const { closedCnIds, error } = closedCnIdsForContext(snap.cns, ctx);
   if (error) return null;
-  if (ctx.kind === 'atSeq') {
-    const { revision } = pickRevisionAtSeq(list as unknown as DatasetRevision[], closedCnIds, ctx.seq);
-    return (revision as unknown as DocRevision) ?? null;
-  }
-  return (pickRevision(list as unknown as DatasetRevision[], closedCnIds) as unknown as DocRevision) ?? null;
+  // doc_revision has no sequence effectivity columns; atSeq resolves documents
+  // by closed baseline CNs instead.
+  return pickDocRevision(list, closedCnIds);
 }
 
 export const dbConnector: PlmConnector = {

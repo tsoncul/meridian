@@ -25,7 +25,8 @@ export function usePlm<T>(loader: () => Promise<T>, deps: unknown[]): T | null {
       (v) => {
         if (live) setState(v);
       },
-      () => {
+      (err) => {
+        console.error('usePlm loader failed', err);
         // leave null — views show their loading/empty state
       },
     );
