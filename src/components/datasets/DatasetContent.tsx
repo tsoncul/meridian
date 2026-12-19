@@ -185,6 +185,7 @@ function BomContent({ snap, ctx, entry, systemId }: { snap: PlmSnapshot; ctx: Re
         ctx={ctx}
         rows={lines.map((l) => ({ ...l, depth: 1, hasKids: false }))}
         systemId={systemId}
+        targetView={entry.dataset.datasetType === 'BF' ? 'logicalCi' : 'physicalCi'}
       />
     </div>
   );

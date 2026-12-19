@@ -10,11 +10,13 @@ export function BomTableLite({
   ctx,
   rows,
   systemId,
+  targetView = 'physicalCi',
 }: {
   snap: PlmSnapshot;
   ctx: ResolutionContext;
   rows: TreeRow[];
   systemId: string;
+  targetView?: 'physicalCi' | 'logicalCi';
 }) {
   const navigate = useApp((s) => s.navigate);
   const meta = metaMapFor(snap, ctx, rows.map((r) => r.ciId));
@@ -34,7 +36,7 @@ export function BomTableLite({
           return (
             <tr
               key={`${r.ciId}-${i}`}
-              onClick={() => navigate({ view: 'physicalCi', systemId, ciId: String(r.ciId), label: nameOf(r.ciId) })}
+              onClick={() => navigate({ view: targetView, systemId, ciId: String(r.ciId), label: nameOf(r.ciId) })}
               className="border-b border-slate-100 last:border-0 cursor-pointer hover:bg-sky-50/60 transition-colors"
             >
               <td className="px-3 py-1.5">

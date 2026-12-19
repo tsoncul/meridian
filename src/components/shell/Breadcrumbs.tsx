@@ -53,9 +53,9 @@ export function Breadcrumbs() {
         );
       })}
       <span className="flex-1" />
-      {history.length > 0 && (
+      {(history.length > 1 || (history.length === 1 && history[0].view !== 'systems')) && (
         <button
-          onClick={() => navigate(history[history.length - 1])}
+          onClick={() => navigate(route, { reset: true })}
           className="text-2xs text-slate-400 hover:text-slate-600 transition-colors whitespace-nowrap"
           title="Clear breadcrumb trail"
         >
