@@ -4,14 +4,17 @@ import { useApp } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
 import { loadSnapshot } from '@/plm/loaders';
 import {
+  bomDatasetType,
   bomTable,
   coverageOfLogical,
   coverageOfPhysical,
   docsFor,
   functionalTree,
+  lookupOf,
   mappingRows,
   mdAt,
   metaMapFor,
+  pendingCiIds,
   propertiesAt,
 } from '@/plm/adapter';
 import type { PlmSnapshot } from '@/plm/connector';
@@ -52,9 +55,7 @@ export function SystemView({ systemId }: { systemId: string }) {
     ctx,
     Array.from(new Set([...(bom?.rows ?? []), ...(func?.rows ?? [])].map((r) => r.ciId))),
   );
-  const pendingSet = new Set(
-    Array.from(meta.keys()).filter((id) => meta.get(id)!.md.status !== 'Released'),
-  );
+  const pendingSet = pendingCiIds(snap, Array.from(meta.keys()));
 
   const propsByCi = new Map<number, Record<string, string> | null>(
     Array.from(meta.keys()).map((id) => [id, propertiesAt(snap, ctx, id).values]),
@@ -139,7 +140,7 @@ export function SystemView({ systemId }: { systemId: string }) {
       </div>
 
       <div className="flex items-center gap-4 border-b border-slate-200 shrink-0">
-        {(['EBOM', 'MBOM', 'SBOM'] as BomKind[]).filter((k) => bomTable(snap, ctx, ciId, k)).map((k) => (
+        {(['EBOM', 'MBOM', 'SBOM'] as BomKind[]).filter((k) => Boolean(lookupOf(snap).getDataset(ciId, bomDatasetType[k]))).map((k) => (
           <button
             key={k}
             onClick={() => navigate({ view: 'system', systemId, bomKind: k, label: sys.md?.name })}
@@ -211,6 +212,7 @@ export function SystemView({ systemId }: { systemId: string }) {
                   <tbody>
                     {(func?.rows ?? []).map((n) => {
                       const m = meta.get(n.ciId);
+                      if (!m) return null;
                       return (
                         <tr
                           key={`${n.ciId}:${n.depth}`}
