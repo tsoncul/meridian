@@ -2,7 +2,7 @@ import { Boxes, GitPullRequest, FileStack, Bell, Search, Layers3, Workflow, Netw
 import { useApp } from '@/state/appStore';
 import type { ViewName } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
-import { loadSystems } from '@/plm/loaders';
+import { loadSystems, loadCns } from '@/plm/loaders';
 import { mdAt } from '@/plm/adapter';
 
 const X1 = 90001;
@@ -62,7 +62,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
 export function Sidebar() {
   const route = useApp((s) => s.route);
   const navigate = useApp((s) => s.navigate);
-  const changeBoardCount = useApp((s) => s.changeBoardCount);
+  const changeBoardCount = usePlm(loadCns, [])?.filter((c) => c.status === 'In Review').length ?? 0;
   const systemId = Number(route.systemId ?? X1);
   const system = usePlm(loadSystems, []);
 
@@ -164,7 +164,7 @@ export function Sidebar() {
 
 export function TopBar() {
   const navigate = useApp((s) => s.navigate);
-  const changeBoardCount = useApp((s) => s.changeBoardCount);
+  const changeBoardCount = usePlm(loadCns, [])?.filter((c) => c.status === 'In Review').length ?? 0;
 
   return (
     <header className="h-12 shrink-0 bg-white border-b border-slate-200 flex items-center gap-3 px-4">

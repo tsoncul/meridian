@@ -2,7 +2,7 @@ import { Package } from 'lucide-react';
 import { useApp } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
 import { loadSnapshot } from '@/plm/loaders';
-import { mappingRows, mdAt, metaMapFor } from '@/plm/adapter';
+import { docsFor, mappingRows, mdAt, metaMapFor } from '@/plm/adapter';
 import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
 import { StatusBadge, RevChip } from '@/components/ui/Badges';
@@ -93,7 +93,7 @@ export function LogicalCiView({ systemId, ciId }: { systemId: string; ciId: stri
 
         <Panel title="Documents" className="min-h-0">
           <div className="overflow-auto flex-1 min-h-0">
-            <DocTable items={[]} />
+            <DocTable items={docsFor(snap, ctx, id)} />
           </div>
         </Panel>
       </div>

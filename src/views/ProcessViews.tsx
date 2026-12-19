@@ -4,7 +4,7 @@ import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
 import { DataTable } from '@/components/ui/DataTable';
 import type { Column } from '@/components/ui/DataTable';
-import { ChangeBadge, PriorityBadge } from '@/components/ui/Badges';
+import { ChangeBadge, PriorityBadge, StatusBadge } from '@/components/ui/Badges';
 import { DocIcon, DocLabel } from '@/components/ui/DocIcon';
 import type { Cn } from '@/plm/types';
 import type { ChangeStatus } from '@/data/ui';
@@ -97,7 +97,7 @@ export function DocumentsView() {
             </thead>
             <tbody>
               {docs.map((d) => (
-                <tr key={d.id} className="border-b border-slate-100 last:border-0 hover:bg-sky-50/70 transition-colors cursor-pointer">
+                <tr key={d.id} className="border-b border-slate-100 last:border-0 hover:bg-sky-50/70 transition-colors">
                   <td className="px-3 py-1">
                     <span className="flex items-center gap-2">
                       <DocIcon kind={d.kind} />
@@ -106,7 +106,7 @@ export function DocumentsView() {
                   </td>
                   <td className="px-3 py-1 font-mono text-2xs text-slate-500"><DocLabel kind={d.kind} /></td>
                   <td className="px-3 py-1 font-mono text-slate-600">{d.rev}</td>
-                  <td className="px-3 py-1 text-2xs">{d.status}</td>
+                  <td className="px-3 py-1"><StatusBadge status={d.status} /></td>
                   <td className="px-3 py-1 text-right text-slate-500">{d.size}</td>
                   <td className="px-3 py-1 text-right font-mono text-2xs text-slate-500">{d.updated}</td>
                 </tr>

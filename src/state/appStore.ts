@@ -21,7 +21,6 @@ interface AppState {
   route: Route;
   /** Where the user came from, oldest first; the current route is not in it. */
   history: Route[];
-  changeBoardCount: number;
   /** opts.reset starts a fresh trail rooted at Systems (used by the left pane). */
   navigate: (r: Route, opts?: { reset?: boolean }) => void;
   /** Go to a history entry; the trail after it is dropped. */
@@ -32,7 +31,6 @@ interface AppState {
 export const useApp = create<AppState>((set) => ({
   route: { view: 'systems' },
   history: [],
-  changeBoardCount: 2,
   navigate: (r, opts) =>
     set((s) => {
       if (opts?.reset) {

@@ -1,7 +1,8 @@
 import { Package, Network, AlertTriangle, FileStack } from 'lucide-react';
 import { usePlm } from '@/plm/usePlm';
 import { loadSystems, loadSnapshot } from '@/plm/loaders';
-import { coverageStats, lookupOf } from '@/plm/adapter';
+import { coverageStats } from '@/plm/adapter';
+import { cnIsClosed } from '@/plm/resolver';
 import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
 import { DataTable } from '@/components/ui/DataTable';
@@ -97,10 +98,9 @@ export function SystemsView() {
   }
 
   const ctx = { kind: 'latest' as const };
-  const lookup = lookupOf(snap);
   const rows: Row[] = systems.map((s) => {
     const stats = coverageStats(snap, ctx, s.ci.id);
-    const phys = stats.physical || (lookup.getDataset(s.ci.id, 'BE') ? 0 : 0);
+    const phys = stats.physical;
     return {
       id: s.ci.id,
       number: s.number,
@@ -114,14 +114,19 @@ export function SystemsView() {
     };
   });
 
+  const inReviewCns = snap.cns.filter((c) => c.status === 'In Review');
+  const draftCount = snap.cns.filter((c) => c.status === 'Draft').length;
+  const openCnIds = new Set(snap.cns.filter((c) => !cnIsClosed(c.status)).map((c) => c.id));
+  const pendingDocRevs = snap.docRevisions.filter((dr) => openCnIds.has(dr.cnId)).length;
+
   return (
     <div className="flex flex-col h-full min-h-0 p-3 gap-3">
       <div className="grid grid-cols-4 gap-3 shrink-0">
         {[
           { label: 'System CIs', value: String(systems.length), sub: 'top-level breakdowns', icon: Package, tone: 'text-sky-600 bg-sky-50' },
           { label: 'Coverage Open', value: String(rows.reduce((a, r) => a + r.gaps, 0)), sub: 'gaps across systems', icon: Network, tone: 'text-emerald-600 bg-emerald-50' },
-          { label: 'Reviews Overdue', value: '2', sub: '1 this week', icon: AlertTriangle, tone: 'text-red-600 bg-red-50' },
-          { label: 'Documents', value: String(snap.docs.length), sub: '3 pending rev', icon: FileStack, tone: 'text-slate-600 bg-slate-100' },
+          { label: 'In Review CNs', value: String(inReviewCns.length), sub: `${draftCount} draft`, icon: AlertTriangle, tone: 'text-red-600 bg-red-50' },
+          { label: 'Documents', value: String(snap.docs.length), sub: `${pendingDocRevs} pending rev`, icon: FileStack, tone: 'text-slate-600 bg-slate-100' },
         ].map((s) => (
           <div key={s.label} className="bg-white border border-slate-200 rounded-lg shadow-panel px-3.5 py-2.5 flex items-center gap-3">
             <div className={`w-8 h-8 rounded flex items-center justify-center shrink-0 ${s.tone}`}>
