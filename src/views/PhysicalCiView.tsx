@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { useApp } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
 import { loadSnapshot } from '@/plm/loaders';
-import { datasetsOf, docsFor, mappingRows, mdAt, metaMapFor, propertiesAt, revisionHistory } from '@/plm/adapter';
+import { datasetsOf, docsFor, mappingRows, mdAt, metaMapFor, propertiesAt } from '@/plm/adapter';
 import type { PlmSnapshot } from '@/plm/connector';
 import type { DatasetType, MappingRow, ResolutionContext } from '@/plm/types';
-import type { DocRef, TreeRow } from '@/data/ui';
+import type { DocRef } from '@/data/ui';
 import { Panel } from '@/components/ui/Panel';
-import { StatusBadge, RevChip } from '@/components/ui/Badges';
-import { DocTable } from '@/components/ui/DocTable';
+import { RevChip } from '@/components/ui/Badges';
 import { datasetDef, PROPERTY_CATALOG, type PropertyCategory } from '@/config/datasets';
 import { DatasetContent } from '@/components/datasets/DatasetContent';
 

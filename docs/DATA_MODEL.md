@@ -90,14 +90,14 @@ Unique constraint: `(dataset_id, rev)`. Revisions are immutable once their CN is
 type PrPayload = { values: Record<string, string> };  // keys from the property catalog
 
 // BE / BM / BS / BF  (single level only)
-type BomLine = { ci_id: number; qty: number; ref_des?: string };
+type BomLine = { ciId: number; qty: number; refDes?: string };
 
 // MR
-type MappingRow = { functional_id: number; physical_id: number;
+type MappingRow = { functionalId: number; physicalId: number;
                     kind: 'implements' | 'partial' | 'shared'; note?: string };
 
 // DO
-type DocLink = { doc_id: number };   // documents are their own versioned artifact
+type DocLink = { docIds: number[] };   // documents are their own versioned artifact
 ```
 
 ### 2.5a Property catalog (app config, not schema)
@@ -122,7 +122,7 @@ Documents are versioned artifacts in their own right (their revisions also come 
 | `created_by_cn` | integer → cn.id | |
 
 `doc_revision` carries `rev`, `cn_id`, `status`, `size`, `updated` (jsonb payload may carry
-more). Datasets reference documents by `doc_id` in their `DO` payload; the document lists shown
+more). Datasets reference documents by `docIds` in their `DO` payload; the document lists shown
 on CI pages are derived from the effective `DO` dataset, not stored on the CI.
 
 ### 2.7 Change Notification (`cn`)

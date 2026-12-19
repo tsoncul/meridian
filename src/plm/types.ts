@@ -54,7 +54,6 @@ export interface MdPayload {
   status: LifecycleStatus;
   description?: string;
   requirements?: { label: string; value: string }[]; // functional CIs
-  attributes?: { group: string; fields: { label: string; value: string }[] }[]; // physical CIs
 }
 
 export type LifecycleStatus = 'Draft' | 'In Review' | 'Released' | 'Obsolete';

@@ -3,10 +3,9 @@ import { ChevronDown, ChevronRight, Table2, Network } from 'lucide-react';
 import { useApp } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
 import { loadSnapshot, loadSystems } from '@/plm/loaders';
-import { bomTable, coverageOfLogical, functionalTree, mappingRows, mdAt, metaMapFor } from '@/plm/adapter';
+import { bomTable, functionalTree, mappingRows, mdAt, metaMapFor } from '@/plm/adapter';
 import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
-import { StatusBadge } from '@/components/ui/Badges';
 import type { MappingKind, TreeRow } from '@/data/ui';
 import type { MappingRow } from '@/plm/types';
 

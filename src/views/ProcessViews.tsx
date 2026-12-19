@@ -1,13 +1,11 @@
 import { usePlm } from '@/plm/usePlm';
 import { loadCns, loadDocs } from '@/plm/loaders';
-import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
 import { DataTable } from '@/components/ui/DataTable';
 import type { Column } from '@/components/ui/DataTable';
 import { ChangeBadge, PriorityBadge, StatusBadge } from '@/components/ui/Badges';
 import { DocIcon, DocLabel } from '@/components/ui/DocIcon';
 import type { Cn } from '@/plm/types';
-import type { ChangeStatus } from '@/data/ui';
 
 const columns: Column<Cn>[] = [
   {

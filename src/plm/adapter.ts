@@ -2,7 +2,7 @@
 // snapshot via the sync resolver. Views depend on this module, never on raw payloads.
 import { resolveMappingSync, resolveRevisionSync, closedCnIdsForContext, resolveTreeSync } from './resolver';
 import type { SyncLookup } from './resolver';
-import type { PlmConnector, PlmSnapshot } from './connector';
+import type { PlmSnapshot } from './connector';
 import type {
   Cn,
   Dataset,
@@ -10,7 +10,6 @@ import type {
   DatasetType,
   DocLinkPayload,
   DocRevision,
-  DocSummary,
   MappingRow,
   MdPayload,
   PrPayload,

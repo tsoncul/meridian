@@ -38,8 +38,6 @@ export const PROPERTY_CATALOG: PropertyCategory[] = [
       { key: 'contact', label: 'Contact' },
       { key: 'continuous', label: 'Continuous' },
       { key: 'crimp', label: 'Crimp' },
-      { key: 'thermosyphon', label: 'Thermosyphon' },
-      { key: 'volume', label: 'Volume' },
       { key: 'pressure', label: 'Pressure' },
       { key: 'noise', label: 'Noise' },
     ],
@@ -63,9 +61,17 @@ export const PROPERTY_CATALOG: PropertyCategory[] = [
       { key: 'bus', label: 'Bus' },
       { key: 'loop', label: 'Loop' },
       { key: 'sensors', label: 'Sensors' },
+      { key: 'type', label: 'Type' },
+    ],
+  },
+  {
+    id: 'thermal',
+    label: 'Thermal',
+    fields: [
+      { key: 'thermosyphon', label: 'Thermosyphon' },
+      { key: 'volume', label: 'Volume' },
       { key: 'power', label: 'Power' },
       { key: 'range', label: 'Range' },
-      { key: 'type', label: 'Type' },
     ],
   },
   {

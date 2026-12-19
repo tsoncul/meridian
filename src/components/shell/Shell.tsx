@@ -3,7 +3,6 @@ import { useApp } from '@/state/appStore';
 import type { ViewName } from '@/state/appStore';
 import { usePlm } from '@/plm/usePlm';
 import { loadSystems, loadCns } from '@/plm/loaders';
-import { mdAt } from '@/plm/adapter';
 
 const X1 = 90001;
 
