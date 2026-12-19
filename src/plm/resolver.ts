@@ -22,6 +22,7 @@ export interface ResolvedTree {
   rev: string | null;
   cnId: number | null;
   children: BomNode[];
+  errors?: { ciId: number; datasetType: DatasetType; message: string }[];
 }
 
 export interface SyncLookup {
@@ -81,7 +82,11 @@ export function closedCnIdsForContext(
         return { closedCnIds: new Set(), error: 'Anchor CN is not closed' };
       }
       const ids = allCns
-        .filter((c) => cnIsClosed(c.status) && c.date <= anchor.date)
+        .filter(
+          (c) =>
+            cnIsClosed(c.status) &&
+            (c.date < anchor.date || (c.date === anchor.date && c.id <= anchor.id)),
+        )
         .map((c) => c.id);
       return { closedCnIds: new Set(ids) };
     }
@@ -130,9 +135,20 @@ export function resolveTreeSync(
 ): ResolvedTree {
   const dataset = lookup.getDataset(rootCiId, datasetType);
   if (!dataset) return { ciId: rootCiId, datasetType, rev: null, cnId: null, children: [] };
+  const errors: { ciId: number; datasetType: DatasetType; message: string }[] = [];
   const level = resolveBomLevelSync(lookup, dataset, ctx);
-  const children = expandChildrenSync(lookup, level.lines, datasetType, ctx, new Set([rootCiId]));
-  return { ciId: rootCiId, datasetType, rev: level.rev, cnId: level.cnId, children };
+  if (level.error) errors.push({ ciId: rootCiId, datasetType, message: level.error });
+  const children = expandChildrenSync(
+    lookup,
+    level.lines,
+    datasetType,
+    ctx,
+    new Set([rootCiId]),
+    errors,
+  );
+  const tree: ResolvedTree = { ciId: rootCiId, datasetType, rev: level.rev, cnId: level.cnId, children };
+  if (errors.length) tree.errors = errors;
+  return tree;
 }
 
 function expandChildrenSync(
@@ -141,6 +157,7 @@ function expandChildrenSync(
   datasetType: DatasetType,
   ctx: ResolutionContext,
   seen: Set<number>,
+  errors: { ciId: number; datasetType: DatasetType; message: string }[],
 ): BomNode[] {
   const out: BomNode[] = [];
   for (const line of lines) {
@@ -153,10 +170,11 @@ function expandChildrenSync(
     const nextSeen = new Set(seen);
     nextSeen.add(line.ciId);
     const level = resolveBomLevelSync(lookup, childDataset, ctx);
+    if (level.error) errors.push({ ciId: line.ciId, datasetType, message: level.error });
     out.push({
       line,
       ciId: line.ciId,
-      children: expandChildrenSync(lookup, level.lines, datasetType, ctx, nextSeen),
+      children: expandChildrenSync(lookup, level.lines, datasetType, ctx, nextSeen, errors),
     });
   }
   return out;
@@ -173,61 +191,6 @@ export function resolveMappingSync(
   if (error) return { rows: [], rev: null, error };
   if (!revision) return { rows: [], rev: null };
   return { rows: revision.payload as MappingPayload, rev: revision.rev };
-}
-
-// ---------------- async wrappers ----------------
-
-function asyncLookup(sync: SyncLookup): {
-  getDataset(ciId: number, type: DatasetType): Promise<Dataset | null>;
-  getRevisions(datasetId: number): Promise<DatasetRevision[]>;
-  listCns(): Promise<{ id: number; status: string; date: string }[]>;
-} {
-  return {
-    async getDataset(ciId, type) {
-      await Promise.resolve();
-      return sync.getDataset(ciId, type);
-    },
-    async getRevisions(datasetId) {
-      await Promise.resolve();
-      return sync.getRevisions(datasetId);
-    },
-    async listCns() {
-      await Promise.resolve();
-      return sync.listCns();
-    },
-  };
-}
-
-export async function resolveRevision(
-  lookup: ReturnType<typeof asyncLookup>,
-  datasetId: number,
-  ctx: ResolutionContext,
-): Promise<{ revision: DatasetRevision | null; error?: string }> {
-  await Promise.resolve();
-  return resolveRevisionSync(syncOf(lookup), datasetId, ctx);
-}
-
-// adapt an async lookup back into the sync shape is impossible in general; the async
-// wrappers simply delegate to the sync core over a sync lookup. This helper is used by
-// connectors that hold their data in memory.
-function syncOf(lookup: ReturnType<typeof asyncLookup>): SyncLookup {
-  return {
-    getDataset: (ciId, type) => {
-      let out: Dataset | null = null;
-      lookup.getDataset(ciId, type).then((v) => { out = v; });
-      return out;
-    },
-    getRevisions: (id) => {
-      let out: DatasetRevision[] = [];
-      lookup.getRevisions(id).then((v) => { out = v; });
-      return out;
-    },
-    listCns: () => {
-      let out: { id: number; status: string; date: string }[] = [];
-      lookup.listCns().then((v) => { out = v; });
-      return out;
-    },
-  };
 }
 
 /** Flatten a resolved tree into ordered rows with depth (root excluded, depth starts at 1). */
