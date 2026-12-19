@@ -2,7 +2,7 @@
 // snapshot via the sync resolver. Views depend on this module, never on raw payloads.
 import { resolveMappingSync, resolveRevisionSync, closedCnIdsForContext, resolveTreeSync } from './resolver';
 import type { SyncLookup } from './resolver';
-import type { PlmConnector } from './connector';
+import type { PlmConnector, PlmSnapshot } from './connector';
 import type {
   Cn,
   Dataset,
@@ -21,15 +21,13 @@ import type { BomKind, CiMeta, Coverage, DocRef, TreeRow } from '@/data/ui';
 
 export const bomDatasetType: Record<BomKind, DatasetType> = { EBOM: 'BE', MBOM: 'BM', SBOM: 'BS' };
 
-export interface PlmSnapshot {
-  datasets: Dataset[];
-  revisions: DatasetRevision[];
-  cns: Cn[];
-  docs: DocSummary[];
-  docRevisions: DocRevision[];
-}
+export type { PlmSnapshot };
+
+const lookupCache = new WeakMap<PlmSnapshot, SyncLookup>();
 
 export function lookupOf(snap: PlmSnapshot): SyncLookup {
+  const cached = lookupCache.get(snap);
+  if (cached) return cached;
   const datasetIndex = new Map(snap.datasets.map((d) => [`${d.ciId}:${d.datasetType}`, d] as const));
   const revs = new Map<number, DatasetRevision[]>();
   for (const r of snap.revisions) {
@@ -37,11 +35,13 @@ export function lookupOf(snap: PlmSnapshot): SyncLookup {
     list.push(r);
     revs.set(r.datasetId, list);
   }
-  return {
+  const lookup: SyncLookup = {
     getDataset: (ciId, type) => datasetIndex.get(`${ciId}:${type}`) ?? null,
     getRevisions: (id) => revs.get(id) ?? [],
     listCns: () => snap.cns,
   };
+  lookupCache.set(snap, lookup);
+  return lookup;
 }
 
 export interface MdAt {
@@ -164,11 +164,14 @@ export function coverageStats(snap: PlmSnapshot, ctx: ResolutionContext, systemC
 
 /** CIs whose newest pending revision differs from the baseline (amber "changed" marker). */
 export function pendingCiIds(snap: PlmSnapshot, ciIds: number[]): Set<number> {
+  const lookup = lookupOf(snap);
   const out = new Set<number>();
   for (const id of ciIds) {
-    const baseline = mdAt(snap, { kind: 'latest' }, id).rev;
-    const pending = mdAt(snap, { kind: 'pending' }, id).rev;
-    if (pending && pending !== baseline) out.add(id);
+    for (const ds of snap.datasets.filter((d) => d.ciId === id)) {
+      const latest = resolveRevisionSync(lookup, ds.id, { kind: 'latest' }).revision;
+      const pending = resolveRevisionSync(lookup, ds.id, { kind: 'pending' }).revision;
+      if ((latest?.id ?? null) !== (pending?.id ?? null)) out.add(id);
+    }
   }
   return out;
 }
@@ -179,13 +182,25 @@ export function docsFor(snap: PlmSnapshot, ctx: ResolutionContext, ciId: number)
   if (!ds) return [];
   const { revision } = resolveRevisionSync(lookup, ds.id, ctx);
   const ids = (revision?.payload as DocLinkPayload | undefined)?.docIds ?? [];
+  const { closedCnIds } = closedCnIdsForContext(snap.cns, ctx);
+  if (closedCnIds.size === 0) return [];
+  const revsByDoc = new Map<number, DocRevision[]>();
+  for (const r of snap.docRevisions) {
+    const list = revsByDoc.get(r.docId) ?? [];
+    list.push(r);
+    revsByDoc.set(r.docId, list);
+  }
   const docById = new Map(snap.docs.map((d) => [d.id, d]));
   const out: DocRef[] = [];
   for (const id of ids) {
     const summary = docById.get(id);
-    if (summary) {
-      out.push({ id: summary.id, name: summary.docNumber, kind: summary.kind, rev: summary.rev, status: summary.status, size: summary.size, updated: summary.updated });
-    }
+    if (!summary) continue;
+    const eligible = (revsByDoc.get(id) ?? [])
+      .filter((r) => closedCnIds.has(r.cnId))
+      .sort((a, b) => a.updated.localeCompare(b.updated) || a.id - b.id);
+    const docRev = eligible[eligible.length - 1];
+    if (!docRev) continue;
+    out.push({ id: summary.id, name: summary.docNumber, kind: summary.kind, rev: docRev.rev, status: docRev.status, size: docRev.size, updated: docRev.updated });
   }
   return out;
 }
@@ -258,4 +273,31 @@ export function coverageOfLogical(rows: MappingRow[] | undefined, logicalId: num
 
 export function coverageOfPhysical(rows: MappingRow[] | undefined, physicalId: number): Coverage {
   return (rows ?? []).some((r) => r.physicalId === physicalId) ? 'covered' : 'none';
+}
+
+const BE_BM_BS_BF: DatasetType[] = ['BE', 'BM', 'BS', 'BF'];
+
+/** The system owning this CI: the CI itself if a system, else any tree below a system containing it. */
+export function findOwningSystemId(
+  snap: PlmSnapshot,
+  ctx: ResolutionContext,
+  systemIds: number[],
+  ciId: number,
+): number | null {
+  if (systemIds.includes(ciId)) return ciId;
+  const lookup = lookupOf(snap);
+  for (const systemId of systemIds) {
+    for (const type of BE_BM_BS_BF) {
+      if (!lookup.getDataset(systemId, type)) continue;
+      const tree = resolveTreeSync(lookup, systemId, type, ctx);
+      if (treeContains(tree, ciId)) return systemId;
+    }
+  }
+  return null;
+}
+
+function treeContains(node: { ciId: number; children: unknown[] }, ciId: number): boolean {
+  if (node.ciId === ciId) return true;
+  return (node.children as { ciId: number; children: unknown[] }[]).some((child) =>
+    treeContains(child, ciId));
 }
