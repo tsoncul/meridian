@@ -20,26 +20,29 @@ interface RowCtx {
   kind: BomKind;
   meta: Map<number, CiMeta>;
   mappingRows?: MappingRow[];
+  propsByCi?: Map<number, Record<string, string> | null>;
   pendingCiIds: Set<number>;
   rows: TreeRow[];
   onOpenCi: (ciId: number) => void;
 }
 
-function Row({ row, ctx, openSet, toggle }: {
+function Row({ row, ctx, path, openSet, toggle }: {
   row: TreeRow;
   ctx: RowCtx;
-  openSet: Set<number>;
-  toggle: (id: number) => void;
+  path: string;
+  openSet: Set<string>;
+  toggle: (path: string) => void;
 }) {
   const m = ctx.meta.get(row.ciId);
   if (!m) return null;
-  const open = openSet.has(row.ciId);
+  const open = openSet.has(path);
   const changed = ctx.pendingCiIds.has(row.ciId);
   const isSystem = m.md.category === 'System';
   const Icon = isSystem ? Boxes : catIcon(m.md.category);
 
-  const unitCost = m.md.attributes?.flatMap((g) => g.fields).find((f) => f.label === 'Unit Cost')?.value ?? '—';
-  const leadTime = m.md.attributes?.flatMap((g) => g.fields).find((f) => f.label === 'Lead Time')?.value ?? '—';
+  const props = ctx.propsByCi?.get(row.ciId);
+  const unitCost = props?.unitCost ?? '—';
+  const leadTime = props?.leadTime ?? '—';
 
   return (
     <>
@@ -51,7 +54,7 @@ function Row({ row, ctx, openSet, toggle }: {
           <div className="flex items-center gap-1.5" style={{ paddingLeft: (row.depth - 1) * 18 }}>
             {row.hasKids ? (
               <button
-                onClick={(e) => { e.stopPropagation(); toggle(row.ciId); }}
+                onClick={(e) => { e.stopPropagation(); toggle(path); }}
                 className="p-0.5 rounded hover:bg-slate-200 text-slate-500"
               >
                 {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -91,32 +94,37 @@ function Row({ row, ctx, openSet, toggle }: {
           </>
         )}
       </tr>
-      {row.hasKids && open && ctx.rows
-        .filter((r) => r.depth === row.depth + 1 && r.parentId === row.ciId)
-        .map((c) => <Row key={`${c.ciId}:${c.refDes ?? ''}`} row={c} ctx={ctx} openSet={openSet} toggle={toggle} />)}
+      {row.hasKids && open &&
+        ctx.rows
+          .filter((r) => r.depth === row.depth + 1 && r.parentId === row.ciId)
+          .map((c, i) => {
+            const childPath = `${path}/${c.ciId}:${c.refDes ?? i}`;
+            return <Row key={childPath} row={c} ctx={ctx} path={childPath} openSet={openSet} toggle={toggle} />;
+          })}
     </>
   );
 }
 
-export function BomTree({ rows, meta, kind, mappingRows, pendingCiIds, onOpenCi }: {
+export function BomTree({ rows, meta, kind, mappingRows, propsByCi, pendingCiIds, onOpenCi }: {
   rows: TreeRow[];
   meta: Map<number, CiMeta>;
   kind: BomKind;
   mappingRows?: MappingRow[];
+  propsByCi?: Map<number, Record<string, string> | null>;
   pendingCiIds: Set<number>;
   onOpenCi: (ciId: number) => void;
 }) {
-  const [open, setOpen] = useState<Set<number>>(new Set());
-  const toggle = (id: number) =>
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (path: string) =>
     setOpen((s) => {
       const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
+      if (n.has(path)) n.delete(path);
+      else n.add(path);
       return n;
     });
 
   const extraCols = bomColumns[kind];
-  const ctx: RowCtx = { kind, meta, mappingRows, pendingCiIds, rows, onOpenCi };
+  const ctx: RowCtx = { kind, meta, mappingRows, propsByCi, pendingCiIds, rows, onOpenCi };
 
   const roots = rows.filter((r) => r.depth === 1);
 
@@ -145,7 +153,14 @@ export function BomTree({ rows, meta, kind, mappingRows, pendingCiIds, onOpenCi 
         </thead>
         <tbody>
           {roots.map((r) => (
-            <Row key={`${r.ciId}:${r.refDes ?? ''}`} row={r} ctx={ctx} openSet={open} toggle={toggle} />
+            <Row
+              key={`${r.ciId}:${r.refDes ?? 'root'}`}
+              row={r}
+              ctx={ctx}
+              path={`${r.ciId}:${r.refDes ?? 'root'}`}
+              openSet={open}
+              toggle={toggle}
+            />
           ))}
         </tbody>
       </table>

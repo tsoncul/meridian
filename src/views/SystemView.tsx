@@ -12,6 +12,7 @@ import {
   mappingRows,
   mdAt,
   metaMapFor,
+  propertiesAt,
 } from '@/plm/adapter';
 import type { PlmSnapshot } from '@/plm/connector';
 import { Panel } from '@/components/ui/Panel';
@@ -53,6 +54,10 @@ export function SystemView({ systemId }: { systemId: string }) {
   );
   const pendingSet = new Set(
     Array.from(meta.keys()).filter((id) => meta.get(id)!.md.status !== 'Released'),
+  );
+
+  const propsByCi = new Map<number, Record<string, string> | null>(
+    Array.from(meta.keys()).map((id) => [id, propertiesAt(snap, ctx, id).values]),
   );
 
   const rows = bom?.rows ?? [];
@@ -180,6 +185,8 @@ export function SystemView({ systemId }: { systemId: string }) {
               rows={rows}
               meta={meta}
               kind={activeTab}
+              mappingRows={register?.rows}
+              propsByCi={propsByCi}
               pendingCiIds={pendingSet}
               onOpenCi={(id) => navigate({ view: 'physicalCi', systemId, ciId: String(id), label: meta.get(id)?.name })}
             />
